@@ -1,0 +1,30 @@
+# --- Python Basics ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env
+
+# --- Data & Logs ---
+# We ignore raw data so the repo stays light. 
+# Only keep sample data if necessary.
+data/raw/*
+data/processed/*.csv
+data/processed/*.xlsx
+data/processed/*.json
+data/processed/*.db
+*.log
+
+# --- VS Code / IDE settings ---
+.vscode/
+.idea/
+
+# --- OS Generated ---
+.DS_Store
+Thumbs.db
+
+# --- Dashboard Static Cache ---
+dashboard/static/cache/

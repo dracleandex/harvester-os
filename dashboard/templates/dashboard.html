@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harvester OS | Control Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans">
+
+    <div class="container mx-auto px-6 py-8">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent">
+                    Harvester OS v2.0
+                </h1>
+                <p class="text-slate-400">Enterprise Web Scraper Monitor</p>
+            </div>
+            
+            <div class="flex flex-wrap gap-4 items-center">
+                <span class="flex items-center px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-sm">
+                    <span class="w-2 h-2 bg-emerald-400 rounded-full mr-2 animate-pulse"></span>
+                    System Online
+                </span>
+                
+                <button onclick="startHarvester()" class="bg-indigo-600 hover:bg-indigo-500 transition px-5 py-2 rounded-lg font-semibold flex items-center shadow-lg shadow-indigo-500/20">
+                    <i class="fas fa-play mr-2"></i> Start Harvester
+                </button>
+
+                <a href="/download" class="bg-blue-600 hover:bg-blue-500 transition px-5 py-2 rounded-lg font-semibold flex items-center shadow-lg shadow-blue-500/20">
+                    <i class="fas fa-download mr-2"></i> Export CSV
+                </a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-sm">
+                <p class="text-slate-400 text-sm mb-1 uppercase tracking-wider font-semibold">Total Items Scraped</p>
+                <h2 id="total-count" class="text-4xl font-bold text-white">{{ stats.total }}</h2>
+            </div>
+            <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-sm">
+                <p class="text-slate-400 text-sm mb-1 uppercase tracking-wider font-semibold">Average Price</p>
+                <h2 class="text-4xl font-bold text-blue-400">£{{ "%.2f"|format(stats.avg_price) }}</h2>
+            </div>
+            <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700 shadow-xl backdrop-blur-sm">
+                <p class="text-slate-400 text-sm mb-1 uppercase tracking-wider font-semibold">Unique Categories</p>
+                <h2 class="text-4xl font-bold text-emerald-400">{{ stats.categories }}</h2>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700 shadow-xl">
+                <h4 class="text-lg font-semibold mb-4 text-slate-300">Category Distribution</h4>
+                <canvas id="categoryChart" height="200"></canvas>
+            </div>
+
+            <div class="bg-slate-800/50 p-6 rounded-2xl border border-slate-700 shadow-xl">
+                <h4 class="text-lg font-semibold mb-4 text-slate-300">Live Activity Feed</h4>
+                <div class="space-y-4 max-h-[300px] overflow-y-auto pr-2" id="feed-container">
+                    {% for item in recent_items %}
+                    <div class="flex items-center p-3 bg-slate-900/50 rounded-lg border border-slate-700/50 hover:border-slate-600 transition">
+                        <div class="bg-blue-500/20 text-blue-400 p-2 rounded-lg mr-4">
+                            <i class="fas fa-book"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-slate-200 truncate">{{ item.title }}</p>
+                            <p class="text-xs text-slate-500 truncate">{{ item.category_name }} • {{ item.price }}</p>
+                        </div>
+                        <span class="text-xs text-emerald-400 font-mono ml-2">SUCCESS</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CHART CONFIGURATION ---
+        const ctx = document.getElementById('categoryChart').getContext('2d');
+        let myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Items Found',
+                    data: [],
+                    backgroundColor: 'rgba(96, 165, 250, 0.8)',
+                    borderRadius: 6,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        grid: { color: '#334155' },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    x: { 
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+
+        // --- 2. LIVE POLLING LOGIC (WITH CACHE BUSTER) ---
+        function updateStats() {
+            // FIX: Added '?t=' + timestamp to force browser to get NEW data
+            fetch('/api/stats?t=' + new Date().getTime())
+                .then(res => res.json())
+                .then(data => {
+                    // Update Total Count
+                    const countEl = document.getElementById('total-count');
+                    
+                    // Simple animation effect if number changes
+                    if (countEl.innerText != data.total) {
+                        countEl.classList.add('text-emerald-400');
+                        setTimeout(() => countEl.classList.remove('text-emerald-400'), 500);
+                    }
+                    countEl.innerText = data.total;
+
+                    // Update Chart
+                    myChart.data.labels = data.labels;
+                    myChart.data.datasets[0].data = data.values;
+                    myChart.update();
+                })
+                .catch(err => console.error("Polling error:", err));
+        }
+
+        // Update every 3 seconds
+        setInterval(updateStats, 3000);
+        updateStats(); // Run immediately on load
+
+        // --- 3. START BUTTON LOGIC ---
+        function startHarvester() {
+            const btn = document.querySelector('button[onclick="startHarvester()"]');
+            const originalHTML = btn.innerHTML;
+
+            // Change button state
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Starting...';
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            btn.disabled = true;
+
+            // Send trigger to backend
+            fetch('/start-harvester', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        alert('🚀 Harvester Initialized! Watch the counters update.');
+                    } else {
+                        alert('❌ Error: ' + data.message);
+                    }
+                    
+                    // Reset button after 3 seconds
+                    setTimeout(() => {
+                        btn.innerHTML = originalHTML;
+                        btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                        btn.disabled = false;
+                    }, 3000);
+                })
+                .catch(error => {
+                    alert('❌ Communication Error with Backend');
+                    btn.innerHTML = originalHTML;
+                    btn.disabled = false;
+                });
+        }
+    </script>
+</body>
+</html>

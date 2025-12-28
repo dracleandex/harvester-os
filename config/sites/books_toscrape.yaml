@@ -1,0 +1,27 @@
+site_name: Books to Scrape
+base_url: http://books.toscrape.com/
+
+levels:
+  # LEVEL 1 & 2 are handled by the Discovery Crawler (Phase 1)
+  # We only need to define Level 3 for the detailed extraction.
+  
+  level3:
+    selectors:
+      # The main title of the book
+      title: h1
+      
+      # The price text (e.g., £51.77)
+      price: p.price_color
+      
+      # FIX: This tells the scraper where to find the Category
+      # It looks in the "breadcrumb" navigation bar at the top of the page
+      category_name: ul.breadcrumb li:nth-child(3) a
+      
+      # Availability status (e.g., In stock)
+      stock: p.instock.availability
+      
+      # The product description (hidden in a meta tag)
+      description: meta[name="description"]::attr(content)
+      
+      # The Product Code (UPC) from the table
+      upc: table tr:nth-child(1) td
